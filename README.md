@@ -93,7 +93,7 @@ Requires `rustc` (`1.70+`) and Google Antigravity (`agy`).
 ### macOS and Linux
 
 ```bash
-git clone https://github.com/<your-org>/cacheguard.git ~/.gemini/config/plugins/cacheguard
+git clone https://github.com/abdessalllam/cacheguard.git ~/.gemini/config/plugins/cacheguard
 ~/.gemini/config/plugins/cacheguard/scripts/build.sh
 agy plugin validate ~/.gemini/config/plugins/cacheguard --strict
 ```
@@ -101,7 +101,7 @@ agy plugin validate ~/.gemini/config/plugins/cacheguard --strict
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/<your-org>/cacheguard.git "$env:USERPROFILE\.gemini\config\plugins\cacheguard"
+git clone https://github.com/abdessalllam/cacheguard.git "$env:USERPROFILE\.gemini\config\plugins\cacheguard"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.gemini\config\plugins\cacheguard\scripts\build.ps1"
 agy plugin validate "$env:USERPROFILE\.gemini\config\plugins\cacheguard" --strict
 ```

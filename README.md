@@ -5,7 +5,7 @@
 <h1 align="center">CacheGuard</h1>
 
 <p align="center">
-  Blocks prompt-cache keepalive timers in Google Antigravity.
+  Allows a short, capped cache-keepalive timer during long Gemini Helium commands, and blocks the rest.
 </p>
 
 <p align="center">
@@ -16,27 +16,50 @@
 
 ---
 
-CacheGuard is an Antigravity plugin (`hooks.json` + `rules/AGENTS.md`) backed by a single zero-dependency Rust binary. It denies `schedule` calls that exist only to keep a prompt cache warm, on every model.
+CacheGuard is an Antigravity plugin (`hooks.json` + `rules/AGENTS.md`) backed by a single zero-dependency Rust binary.
 
-CacheGuard used to force 75-second heartbeats on Gemini Helium. It no longer does.
+- **The rule** asks Helium to set one 75-second timer in the same step that starts a long command, for at most 3 beats (about 5 minutes).
+- **The hook** allows that timer and denies every other cache timer. It never forces one.
 
-## Why No Heartbeat
+## When a Timer Is Allowed
 
-Helium's prompt cache goes cold within minutes, so a heartbeat looks like it should pay. A replay of the old policy over real Antigravity background waits (Helium root sessions, context `>= 80k`) says it does not:
+All of these must hold:
 
-| Wait length | Heartbeat result |
-| :--- | :--- |
-| Under 90s | Spends about 10x what it saves |
-| 90s to 5m | Saves about 2x what it spends |
-| 5m to 10m | About even |
-| Over 10m | Pays for beats and still misses |
-| **All waits** | **Spends 99.6% of what it saves** |
+- `Prompt` starts with `[cacheguard 1/3]`, `[cacheguard 2/3]`, or `[cacheguard 3/3]`;
+- `DurationSeconds` is `75` and `TimerCondition` is `any`, with no `CronExpression` and no `IsDaemon`;
+- the session is a root session on Gemini Helium with at least `80k` context, read from the newest response in the transcript;
+- no other timer was allowed in the last 75 seconds;
+- fewer than 3 beats were allowed since the last non-daemon `run_command`.
 
-The sample is small (five long-running sessions over four days). The replay assumes cached input costs `0.05` of uncached input; at `0.1`, heartbeats lose. It also favors the heartbeat by assuming every beat keeps the cache warm.
+If the transcript cannot be read or the timer cannot be recorded, the timer is denied.
+
+## What Counts as a Cache Timer
+
+A `schedule` call is checked when its `Prompt`:
+
+- starts with `[cacheguard`, `[cache-keepalive`, or `cacheguard-keepalive`;
+- says nothing but `keepalive`, `cache keepalive`, `cacheguard keepalive`, `heartbeat`, `cache heartbeat`, `reply keepalive`, or `keep cache warm` (case, punctuation, and counters are ignored);
+- starts with `keep the prompt cache warm` or `keep prompt cache warm`.
+
+Everything else passes untouched, including reminders that only mention those words and HTTP or TCP keepalive checks.
+
+## Why This Shape
+
+Replays over real Antigravity background waits (Helium root sessions, context `>= 80k`), as a share of Helium root spend. Positive means the heartbeat saved tokens.
+
+| Heartbeat rule | Cached input at `0.05` | Cached input at `0.1` |
+| :--- | :---: | :---: |
+| Forced by a hook once a wait starts | `+0.0%` | `-7.8%` |
+| Set once the command reports it is in the background | `+3.0%` | `-2.7%` |
+| **Set in the same step as the command** | **`+5.6%`** | **`+1.3%`** |
+
+The timer set with the command costs almost nothing on a short wait, because the finishing command cancels it before it fires.
+
+These are estimates, not live measurements. The sample is small (five long-running sessions over four days), and the replay assumes that every beat keeps the cache warm, that the model sets a timer only for commands that do go to the background, and that a cancelled timer costs nothing.
 
 ## Cache Retention by Idle Gap
 
-Token-weighted hit rate at `>= 80k` context, measured on Antigravity sessions from before a keepalive plugin was installed. Helium covers four days, Neon and Hydrogen about five weeks.
+Token-weighted hit rate at `>= 80k` context, measured on Antigravity sessions with no keepalive timers forced. Helium covers four days, Neon and Hydrogen about five weeks.
 
 | Gap between turns | Helium | Neon | Hydrogen |
 | :--- | :---: | :---: | :---: |
@@ -51,16 +74,6 @@ Token-weighted hit rate at `>= 80k` context, measured on Antigravity sessions fr
 | `> 30m` | `0.0%` | `44.8%` | `10.3%` |
 
 For waits of several minutes, Neon keeps far more of the cache than Helium. Price and output quality were not compared.
-
-## What Gets Denied
-
-A `schedule` call is denied when its `Prompt`:
-
-- starts with `[cacheguard`, `[cache-keepalive`, or `cacheguard-keepalive`;
-- says nothing but `keepalive`, `cache keepalive`, `cacheguard keepalive`, `heartbeat`, `cache heartbeat`, `reply keepalive`, or `keep cache warm` (case, punctuation, and counters are ignored);
-- starts with `keep the prompt cache warm` or `keep prompt cache warm`.
-
-Everything else passes untouched, including reminders that only mention those words and HTTP or TCP keepalive checks.
 
 ## Install
 
@@ -98,7 +111,7 @@ Antigravity snapshots `hooks.json` at conversation start, so start a new convers
 
 ## Test
 
-The test suite compiles `hooks/cacheguard.rs` with `rustc -D warnings` and runs all 11 tests against both the fresh build and the compiled binary in `hooks/` (22 total):
+The test suite compiles `hooks/cacheguard.rs` with `rustc -D warnings` and runs all 20 tests against both the fresh build and the compiled binary in `hooks/` (40 total):
 
 ```bash
 # macOS / Linux
@@ -110,7 +123,11 @@ python tests\test_cacheguard.py -v
 
 ## Limits
 
-- **Intent:** the hook reads the prompt, not the purpose. A reworded keepalive timer gets through; `rules/AGENTS.md` tells the model not to arm one.
+- **The model decides.** A hook cannot set a timer, so savings depend on Helium following `rules/AGENTS.md`.
+- **Stray timers:** if a command finishes without going to the background, its timer still fires once.
+- **Nothing running:** the hook does not check that a command is still running. The 3-beat limit bounds the cost.
+- **Polling:** any non-daemon `run_command` restarts the beat count.
+- **Intent:** the hook reads the prompt, not the purpose. A reworded timer gets through.
 - **Single cross-platform `hooks.json`:** the hook command runs `./hooks/cacheguard PreToolUse || hooks\cacheguard.exe PreToolUse`. On Windows `cmd /c`, the fallback writes one lookup error to `stderr` before invoking `hooks\cacheguard.exe`; `stdout` stays clean JSON and the exit code stays `0`.
 
 ## License

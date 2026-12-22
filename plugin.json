@@ -3,10 +3,10 @@
   "displayName": "CacheGuard",
   "version": "1.0.0",
   "logo": "assets/logo.svg",
-  "description": "Blocks prompt-cache keepalive timers in Google Antigravity.",
+  "description": "Allows a short, capped cache-keepalive timer during long Gemini Helium commands and blocks the rest.",
   "suggestedPrompts": [
     "Check whether CacheGuard hooks are active in this session",
-    "Explain why CacheGuard blocks cache-keepalive timers",
+    "Explain when CacheGuard allows a cache-keepalive timer",
     "Run the CacheGuard hook test suite"
   ]
 }

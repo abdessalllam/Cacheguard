@@ -2,7 +2,7 @@
   "cacheguard": {
     "PreToolUse": [
       {
-        "matcher": "schedule",
+        "matcher": "run_command|schedule",
         "hooks": [
           {
             "type": "command",

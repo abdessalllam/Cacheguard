@@ -2,7 +2,7 @@
   "cacheguard": {
     "PreToolUse": [
       {
-        "matcher": "run_command|run_workflow|schedule",
+        "matcher": "schedule",
         "hooks": [
           {
             "type": "command",
@@ -10,25 +10,6 @@
             "timeout": 5
           }
         ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "run_command|invoke_subagent|run_workflow|send_message|swarm|schedule|manage_task|manage_subagents",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "./hooks/cacheguard PostToolUse || hooks\\cacheguard.exe PostToolUse",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "type": "command",
-        "command": "./hooks/cacheguard Stop || hooks\\cacheguard.exe Stop",
-        "timeout": 5
       }
     ]
   }

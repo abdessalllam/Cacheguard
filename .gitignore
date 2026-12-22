@@ -1,0 +1,8 @@
+hooks/cacheguard
+hooks/cacheguard.exe
+hooks/*.pdb
+hooks/*.tmp
+.state/
+__pycache__/
+*.pyc
+.DS_Store

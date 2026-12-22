@@ -1,0 +1,12 @@
+{
+  "name": "cacheguard",
+  "displayName": "CacheGuard",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "Break-even prompt-cache keepalive hooks and runaway-timer guardrails for Google Antigravity.",
+  "suggestedPrompts": [
+    "Check whether CacheGuard hooks are active in this session",
+    "Explain CacheGuard's break-even caps for Gemini Helium vs Neon and Hydrogen",
+    "Run the CacheGuard hook test suite"
+  ]
+}
